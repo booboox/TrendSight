@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MediaCrawler - 评论列表</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            color: #fff;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .header h1 {
+            font-size: 24px;
+            font-weight: 700;
+            background: linear-gradient(90deg, #00d9ff, #00ff88);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .header-nav {
+            display: flex;
+            gap: 12px;
+        }
+        
+        .nav-link {
+            color: #8892b0;
+            text-decoration: none;
+            padding: 8px 16px;
+            border-radius: 8px;
+            transition: all 0.3s;
+        }
+        
+        .nav-link:hover, .nav-link.active {
+            color: #00d9ff;
+            background: rgba(0, 217, 255, 0.1);
+        }
+        
+        .stats-bar {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        
+        .stat-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 28px;
+            font-weight: 700;
+            color: #00d9ff;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        
+        .stat-label {
+            font-size: 12px;
+            color: #8892b0;
+            margin-top: 4px;
+        }
+        
+        .filter-bar {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 20px;
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        
+        .filter-bar select,
+        .filter-bar input {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            padding: 8px 12px;
+            color: #fff;
+            font-size: 14px;
+            outline: none;
+        }
+        
+        .filter-bar select:focus,
+        .filter-bar input:focus {
+            border-color: #00d9ff;
+        }
+        
+        .filter-bar select option {
+            background: #1a1a2e;
+        }
+        
+        .filter-bar input::placeholder {
+            color: #8892b0;
+        }
+        
+        .btn {
+            background: linear-gradient(135deg, #00d9ff, #00ff88);
+            border: none;
+            border-radius: 8px;
+            padding: 8px 16px;
+            color: #1a1a2e;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.3s;
+        }
+        
+        .btn:hover {
+            opacity: 0.9;
+        }
+        
+        .comments-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        
+        .comment-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 16px;
+            display: flex;
+            gap: 16px;
+            transition: all 0.3s;
+        }
+        
+        .comment-card:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(0, 217, 255, 0.3);
+        }
+        
+        .comment-avatar {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            object-fit: cover;
+            background: rgba(255, 255, 255, 0.1);
+        }
+        
+        .comment-content {
+            flex: 1;
+            min-width: 0;
+        }
+        
+        .comment-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        
+        .comment-nickname {
+            font-weight: 600;
+            color: #00d9ff;
+        }
+        
+        .comment-meta {
+            display: flex;
+            gap: 12px;
+            font-size: 12px;
+            color: #8892b0;
+        }
+        
+        .comment-text {
+            color: #ccd6f6;
+            line-height: 1.6;
+            word-break: break-word;
+        }
+        
+        .comment-stats {
+            display: flex;
+            gap: 16px;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .comment-stat {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 12px;
+            color: #8892b0;
+        }
+        
+        .pagination {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 24px;
+        }
+        
+        .page-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            padding: 8px 14px;
+            color: #ccd6f6;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .page-btn:hover:not(:disabled) {
+            background: rgba(0, 217, 255, 0.2);
+            border-color: #00d9ff;
+        }
+        
+        .page-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .page-btn.active {
+            background: linear-gradient(135deg, #00d9ff, #00ff88);
+            border-color: transparent;
+            color: #1a1a2e;
+            font-weight: 600;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 60px 20px;
+        }
+        
+        .loading-spinner {
+            width: 50px;
+            height: 50px;
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-top-color: #00d9ff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #8892b0;
+        }
+        
+        .empty-state svg {
+            width: 80px;
+            height: 80px;
+            margin-bottom: 20px;
+            opacity: 0.5;
+        }
+        
+        .platform-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+        
+        .platform-tab {
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #8892b0;
+            transition: all 0.3s;
+        }
+        
+        .platform-tab:hover {
+            background: rgba(0, 217, 255, 0.1);
+            border-color: rgba(0, 217, 255, 0.3);
+        }
+        
+        .platform-tab.active {
+            background: linear-gradient(135deg, #00d9ff, #00ff88);
+            border-color: transparent;
+            color: #1a1a2e;
+        }
+        
+        .content-selector {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            padding: 8px 12px;
+            color: #fff;
+            font-size: 14px;
+            outline: none;
+            min-width: 250px;
+            max-width: 400px;
+        }
+        
+        .content-selector:focus {
+            border-color: #00d9ff;
+        }
+        
+        .content-selector option {
+            background: #1a1a2e;
+            padding: 8px;
+        }
+        
+        .toggle-reply:hover {
+            color: #00d9ff;
+        }
+        
+        .toggle-icon {
+            font-size: 10px;
+            margin-left: 4px;
+        }
+        
+        .reply-item {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 8px;
+            padding: 10px;
+            margin-top: 8px;
+        }
+        
+        .reply-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+        
+        .reply-avatar {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+        }
+        
+        .reply-nickname {
+            font-size: 12px;
+            font-weight: 600;
+            color: #00d9ff;
+        }
+        
+        .reply-content {
+            font-size: 13px;
+            color: #ccd6f6;
+            line-height: 1.5;
+        }
+        
+        .comment-pictures {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+        
+        .comment-pictures img {
+            width: 80px;
+            height: 80px;
+            object-fit: cover;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        
+        .comment-pictures img:hover {
+            transform: scale(1.05);
+        }
+        
+        @media (max-width: 768px) {
+            .stats-bar {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .filter-bar {
+                flex-direction: column;
+            }
+            
+            .filter-bar > * {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>💬 评论列表</h1>
+            <div class="header-nav">
+                <a href="/" class="nav-link">控制台</a>
+                <a href="/progress" class="nav-link">爬取进度</a>
+                <a href="/comments" class="nav-link active">评论列表</a>
+            </div>
+        </div>
+        
+        <div class="stats-bar">
+            <div class="stat-card">
+                <div class="stat-value" id="totalComments">-</div>
+                <div class="stat-label">总评论数</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="uniqueUsers">-</div>
+                <div class="stat-label">独立用户</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="totalLikes">-</div>
+                <div class="stat-label">总点赞数</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="currentPage">-</div>
+                <div class="stat-label">当前页/总页数</div>
+            </div>
+        </div>
+        
+        <div class="platform-tabs" id="platformTabs"></div>
+        
+        <div class="filter-bar">
+            <select id="contentFilter" class="content-selector" onchange="loadComments()">
+                <option value="">全部视频/笔记</option>
+            </select>
+            <input type="text" id="searchInput" placeholder="搜索评论内容..." style="flex: 1; min-width: 150px;">
+            <select id="ipFilter">
+                <option value="">全部 IP 属地</option>
+            </select>
+            <input type="number" id="minLikes" placeholder="最低点赞" min="0" style="width: 100px;">
+            <button class="btn" onclick="loadComments()">筛选</button>
+        </div>
+        
+        <div class="comments-list" id="commentsList">
+            <div class="loading">
+                <div class="loading-spinner"></div>
+                <p>加载中...</p>
+            </div>
+        </div>
+        
+        <div class="pagination" id="pagination"></div>
+    </div>
+    
+    <script>
+        const API_BASE = '';
+        let currentPlatform = 'dy';
+        let currentPage = 1;
+        let totalPages = 1;
+        let totalComments = 0;
+        let currentContentId = '';
+        
+        function formatNumber(num) {
+            if (num >= 10000) {
+                return (num / 10000).toFixed(1) + 'w';
+            }
+            return num;
+        }
+        
+        async function loadPlatforms() {
+            try {
+                const response = await fetch(`${API_BASE}/api/comments/platforms`);
+                const data = await response.json();
+                
+                const tabsContainer = document.getElementById('platformTabs');
+                tabsContainer.innerHTML = data.platforms.map(p => 
+                    `<div class="platform-tab ${p.value === currentPlatform ? 'active' : ''}" 
+                          onclick="switchPlatform('${p.value}')">${p.label}</div>`
+                ).join('');
+            } catch (error) {
+                console.error('Failed to load platforms:', error);
+            }
+        }
+        
+        async function loadContents() {
+            try {
+                const response = await fetch(`${API_BASE}/api/comments/contents?platform=${currentPlatform}`);
+                const data = await response.json();
+                
+                const select = document.getElementById('contentFilter');
+                const currentValue = select.value;
+                
+                let html = '<option value="">全部视频/笔记</option>';
+                if (data.contents && data.contents.length > 0) {
+                    html += data.contents.map(c => 
+                        `<option value="${c.content_id}">${c.title.substring(0, 50)} (${c.comment_count}条评论)</option>`
+                    ).join('');
+                }
+                select.innerHTML = html;
+                select.value = currentValue;
+            } catch (error) {
+                console.error('Failed to load contents:', error);
+            }
+        }
+        
+        async function loadStats() {
+            try {
+                const response = await fetch(`${API_BASE}/api/comments/stats?platform=${currentPlatform}`);
+                const data = await response.json();
+                
+                document.getElementById('totalComments').textContent = formatNumber(data.total_comments);
+                document.getElementById('uniqueUsers').textContent = formatNumber(data.unique_users);
+                document.getElementById('totalLikes').textContent = formatNumber(data.total_likes);
+                
+                const ipFilter = document.getElementById('ipFilter');
+                const currentValue = ipFilter.value;
+                ipFilter.innerHTML = '<option value="">全部 IP 属地</option>' + 
+                    data.ip_distribution.map(ip => 
+                        `<option value="${ip.location}">${ip.location} (${ip.count})</option>`
+                    ).join('');
+                ipFilter.value = currentValue;
+            } catch (error) {
+                console.error('Failed to load stats:', error);
+            }
+        }
+        
+        async function loadComments() {
+            const search = document.getElementById('searchInput').value;
+            const ipLocation = document.getElementById('ipFilter').value;
+            const minLikes = document.getElementById('minLikes').value || 0;
+            const contentId = document.getElementById('contentFilter').value;
+            currentContentId = contentId;
+            
+            let url = `${API_BASE}/api/comments/list?platform=${currentPlatform}&page=${currentPage}&search=${search}&ip_location=${ipLocation}&min_likes=${minLikes}`;
+            if (contentId) {
+                url += `&content_id=${contentId}`;
+            }
+            
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                totalComments = data.total;
+                totalPages = data.total_pages || 1;
+                
+                document.getElementById('currentPage').textContent = `${data.page}/${totalPages}`;
+                
+                renderComments(data.comments);
+                renderPagination();
+            } catch (error) {
+                console.error('Failed to load comments:', error);
+                document.getElementById('commentsList').innerHTML = `
+                    <div class="empty-state">
+                        <p>加载失败，请确保后端服务正在运行</p>
+                    </div>
+                `;
+            }
+        }
+        
+        function renderComments(comments) {
+            const container = document.getElementById('commentsList');
+            
+            if (!comments || comments.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                        </svg>
+                        <h3 style="margin-bottom: 10px; color: #ccd6f6;">暂无评论数据</h3>
+                        <p>请先运行爬虫采集数据</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            container.innerHTML = comments.map(comment => `
+                <div class="comment-card">
+                    <img class="comment-avatar" src="${comment.avatar || 'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2250%22 cy=%2250%22 r=%2240%22 fill=%22%23374151%22/><text x=%2250%22 y=%2255%22 text-anchor=%22middle%22 fill=%22%239CA3AF%22 font-size=%2240%22>${comment.nickname.charAt(0)}</text></svg>'}" 
+                         onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2250%22 cy=%2250%22 r=%2240%22 fill=%22%23374151%22/><text x=%2250%22 y=%2255%22 text-anchor=%22middle%22 fill=%22%239CA3AF%22 font-size=%2240%22>?</text></svg>'"
+                         alt="${comment.nickname}">
+                    <div class="comment-content">
+                        <div class="comment-header">
+                            <span class="comment-nickname">${comment.nickname}</span>
+                            <div class="comment-meta">
+                                <span>📍 ${comment.ip_location}</span>
+                                <span>🕐 ${comment.create_time}</span>
+                            </div>
+                        </div>
+                        <p class="comment-text">${escapeHtml(comment.content)}</p>
+                        ${comment.pictures ? `<div class="comment-pictures"><img src="${comment.pictures}" alt="评论图片" onclick="window.open(this.src)"></div>` : ''}
+                        <div class="comment-stats">
+                            <span class="comment-stat">❤️ ${comment.like_count}</span>
+                            <span class="comment-stat toggle-reply" onclick="toggleReplies('${comment.comment_id}')" style="cursor: pointer;">💬 ${comment.sub_comment_count} 条回复 <span class="toggle-icon">▼</span></span>
+                        </div>
+                        <div class="replies-container" id="replies-${comment.comment_id}" style="display: none; margin-top: 12px; padding-left: 16px; border-left: 2px solid rgba(0, 217, 255, 0.3);">
+                            <div class="replies-loading" style="color: #8892b0; font-size: 12px;">点击加载回复（需重新爬取数据后显示）</div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        function toggleReplies(commentId) {
+            const container = document.getElementById(`replies-${commentId}`);
+            const statsEl = container.previousElementSibling;
+            const icon = statsEl.querySelector('.toggle-icon');
+            
+            if (container.style.display === 'none') {
+                container.style.display = 'block';
+                if (icon) icon.textContent = '▲';
+                
+                if (container.querySelector('.replies-loading')) {
+                    loadReplies(commentId);
+                }
+            } else {
+                container.style.display = 'none';
+                if (icon) icon.textContent = '▼';
+            }
+        }
+        
+        async function loadReplies(commentId) {
+            const container = document.getElementById(`replies-${commentId}`);
+            
+            try {
+                const response = await fetch(`${API_BASE}/api/comments/replies?platform=${currentPlatform}&parent_comment_id=${commentId}`);
+                const data = await response.json();
+                
+                if (data.replies && data.replies.length > 0) {
+                    container.innerHTML = data.replies.map(reply => `
+                        <div class="reply-item">
+                            <div class="reply-header">
+                                <img class="reply-avatar" src="${reply.avatar || ''}" onerror="this.style.display='none'" alt="">
+                                <span class="reply-nickname">${reply.nickname}</span>
+                                <span style="color: #8892b0; font-size: 11px;">${reply.create_time}</span>
+                            </div>
+                            <p class="reply-content">${escapeHtml(reply.content)}</p>
+                        </div>
+                    `).join('');
+                } else {
+                    container.innerHTML = '<div style="color: #8892b0; font-size: 12px;">暂无回复（需重新爬取数据后显示）</div>';
+                }
+            } catch (error) {
+                console.error('Failed to load replies:', error);
+                container.innerHTML = '<div style="color: #8892b0; font-size: 12px;">加载失败</div>';
+            }
+        }
+        
+        function renderPagination() {
+            const container = document.getElementById('pagination');
+            
+            if (totalPages <= 1) {
+                container.innerHTML = '';
+                return;
+            }
+            
+            let html = '';
+            
+            html += `<button class="page-btn" onclick="goToPage(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}>上一页</button>`;
+            
+            const maxButtons = 5;
+            let startPage = Math.max(1, currentPage - Math.floor(maxButtons / 2));
+            let endPage = Math.min(totalPages, startPage + maxButtons - 1);
+            
+            if (endPage - startPage < maxButtons - 1) {
+                startPage = Math.max(1, endPage - maxButtons + 1);
+            }
+            
+            if (startPage > 1) {
+                html += `<button class="page-btn" onclick="goToPage(1)">1</button>`;
+                if (startPage > 2) {
+                    html += `<span style="color: #8892b0; padding: 0 8px;">...</span>`;
+                }
+            }
+            
+            for (let i = startPage; i <= endPage; i++) {
+                html += `<button class="page-btn ${i === currentPage ? 'active' : ''}" onclick="goToPage(${i})">${i}</button>`;
+            }
+            
+            if (endPage < totalPages) {
+                if (endPage < totalPages - 1) {
+                    html += `<span style="color: #8892b0; padding: 0 8px;">...</span>`;
+                }
+                html += `<button class="page-btn" onclick="goToPage(${totalPages})">${totalPages}</button>`;
+            }
+            
+            html += `<button class="page-btn" onclick="goToPage(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''}>下一页</button>`;
+            
+            container.innerHTML = html;
+        }
+        
+        function goToPage(page) {
+            if (page < 1 || page > totalPages) return;
+            currentPage = page;
+            loadComments();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        
+        function switchPlatform(platform) {
+            currentPlatform = platform;
+            currentPage = 1;
+            document.getElementById('contentFilter').value = '';
+            loadContents();
+            loadStats();
+            loadComments();
+            
+            document.querySelectorAll('.platform-tab').forEach(tab => {
+                tab.classList.toggle('active', tab.textContent.includes(getPlatformLabel(platform)));
+            });
+        }
+        
+        function getPlatformLabel(platform) {
+            const labels = { 'xhs': '小红书', 'dy': '抖音', 'ks': '快手', 'bili': 'B站', 'wb': '微博', 'tieba': '贴吧', 'zhihu': '知乎' };
+            return labels[platform] || platform;
+        }
+        
+        document.getElementById('searchInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                loadComments();
+            }
+        });
+        
+        loadPlatforms();
+        loadContents();
+        loadStats();
+        loadComments();
+        
+        setInterval(() => {
+            loadStats();
+        }, 10000);
+    </script>
+</body>
+</html>

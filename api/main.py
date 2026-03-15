@@ -31,6 +31,8 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 
 from .routers import crawler_router, data_router, websocket_router
+from .routers.progress import router as progress_router
+from .routers.comments import router as comments_router
 
 app = FastAPI(
     title="MediaCrawler WebUI API",
@@ -59,6 +61,8 @@ app.add_middleware(
 app.include_router(crawler_router, prefix="/api")
 app.include_router(data_router, prefix="/api")
 app.include_router(websocket_router, prefix="/api")
+app.include_router(progress_router, prefix="/api")
+app.include_router(comments_router, prefix="/api")
 
 
 @app.get("/")
@@ -75,6 +79,24 @@ async def serve_frontend():
     }
 
 
+@app.get("/progress")
+async def serve_progress_page():
+    """Return progress page"""
+    progress_path = os.path.join(WEBUI_DIR, "progress.html")
+    if os.path.exists(progress_path):
+        return FileResponse(progress_path)
+    return {"error": "Progress page not found"}
+
+
+@app.get("/comments")
+async def serve_comments_page():
+    """Return comments page"""
+    comments_path = os.path.join(WEBUI_DIR, "comments.html")
+    if os.path.exists(comments_path):
+        return FileResponse(comments_path)
+    return {"error": "Comments page not found"}
+
+
 @app.get("/api/health")
 async def health_check():
     return {"status": "ok"}
@@ -84,23 +106,25 @@ async def health_check():
 async def check_environment():
     """Check if MediaCrawler environment is configured correctly"""
     try:
-        # Run uv run main.py --help command to check environment
+        import sys
+        python_path = sys.executable
+        
         process = await asyncio.create_subprocess_exec(
-            "uv", "run", "main.py", "--help",
+            python_path, "main.py", "--help",
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            cwd="."  # Project root directory
+            cwd="."
         )
         stdout, stderr = await asyncio.wait_for(
             process.communicate(),
-            timeout=30.0  # 30 seconds timeout
+            timeout=30.0
         )
 
         if process.returncode == 0:
             return {
                 "success": True,
                 "message": "MediaCrawler environment configured correctly",
-                "output": stdout.decode("utf-8", errors="ignore")[:500]  # Truncate to first 500 characters
+                "output": stdout.decode("utf-8", errors="ignore")[:500]
             }
         else:
             error_msg = stderr.decode("utf-8", errors="ignore") or stdout.decode("utf-8", errors="ignore")
@@ -118,8 +142,8 @@ async def check_environment():
     except FileNotFoundError:
         return {
             "success": False,
-            "message": "uv command not found",
-            "error": "Please ensure uv is installed and configured in system PATH"
+            "message": "Python command not found",
+            "error": "Please ensure Python is installed and configured in system PATH"
         }
     except Exception as e:
         return {

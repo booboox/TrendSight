@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MediaCrawler - 爬取进度</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            color: #fff;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .header h1 {
+            font-size: 28px;
+            font-weight: 700;
+            background: linear-gradient(90deg, #00d9ff, #00ff88);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 8px;
+        }
+        
+        .header p {
+            color: #8892b0;
+            font-size: 14px;
+        }
+        
+        .status-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 20px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .status-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .platform-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .platform-badge {
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        
+        .platform-badge.douyin { background: linear-gradient(135deg, #25F4EE, #FE2C55); }
+        .platform-badge.xhs { background: linear-gradient(135deg, #FF2442, #FF6B6B); }
+        .platform-badge.bilibili { background: linear-gradient(135deg, #00A1D6, #00C9FF); }
+        .platform-badge.weibo { background: linear-gradient(135deg, #E6162D, #FF69B4); }
+        .platform-badge.ks { background: linear-gradient(135deg, #FF4906, #FF8C00); }
+        .platform-badge.tieba { background: linear-gradient(135deg, #1E90FF, #4682B4); }
+        .platform-badge.zhihu { background: linear-gradient(135deg, #0084FF, #1E90FF); }
+        
+        .status-badge {
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        
+        .status-badge.idle { background: #374151; color: #9CA3AF; }
+        .status-badge.running { background: #065F46; color: #10B981; }
+        .status-badge.stopping { background: #78350F; color: #F59E0B; }
+        .status-badge.error { background: #7F1D1D; color: #EF4444; }
+        
+        .progress-section {
+            margin-bottom: 24px;
+        }
+        
+        .progress-section:last-child {
+            margin-bottom: 0;
+        }
+        
+        .progress-label {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .progress-label span {
+            font-size: 14px;
+            font-weight: 500;
+            color: #ccd6f6;
+        }
+        
+        .progress-label .count {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            color: #8892b0;
+        }
+        
+        .progress-bar {
+            height: 12px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 6px;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            border-radius: 6px;
+            transition: width 0.5s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .progress-fill.notes {
+            background: linear-gradient(90deg, #00d9ff, #00ff88);
+        }
+        
+        .progress-fill.comments {
+            background: linear-gradient(90deg, #a855f7, #ec4899);
+        }
+        
+        .progress-fill::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(
+                90deg,
+                transparent 0%,
+                rgba(255, 255, 255, 0.2) 50%,
+                transparent 100%
+            );
+            animation: shimmer 2s infinite;
+        }
+        
+        @keyframes shimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+        
+        .overall-progress {
+            background: rgba(0, 217, 255, 0.1);
+            border: 1px solid rgba(0, 217, 255, 0.3);
+            border-radius: 16px;
+            padding: 24px;
+            text-align: center;
+        }
+        
+        .overall-progress .percentage {
+            font-size: 48px;
+            font-weight: 700;
+            background: linear-gradient(90deg, #00d9ff, #00ff88);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            line-height: 1.2;
+        }
+        
+        .overall-progress .label {
+            font-size: 14px;
+            color: #8892b0;
+            margin-top: 4px;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+            margin-top: 20px;
+        }
+        
+        .stat-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 28px;
+            font-weight: 700;
+            color: #fff;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        
+        .stat-label {
+            font-size: 12px;
+            color: #8892b0;
+            margin-top: 4px;
+        }
+        
+        .stat-card.notes .stat-value { color: #00d9ff; }
+        .stat-card.comments .stat-value { color: #a855f7; }
+        .stat-card.files .stat-value { color: #00ff88; }
+        .stat-card.time .stat-value { color: #F59E0B; }
+        
+        .footer {
+            text-align: center;
+            margin-top: 30px;
+            padding: 20px;
+            color: #8892b0;
+            font-size: 12px;
+        }
+        
+        .footer a {
+            color: #00d9ff;
+            text-decoration: none;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 60px 20px;
+        }
+        
+        .loading-spinner {
+            width: 50px;
+            height: 50px;
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-top-color: #00d9ff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #8892b0;
+        }
+        
+        .empty-state svg {
+            width: 80px;
+            height: 80px;
+            margin-bottom: 20px;
+            opacity: 0.5;
+        }
+        
+        @media (max-width: 600px) {
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .header h1 {
+                font-size: 22px;
+            }
+            
+            .overall-progress .percentage {
+                font-size: 36px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎯 MediaCrawler 爬取进度</h1>
+            <p>实时监控爬虫运行状态和数据采集进度</p>
+        </div>
+        
+        <div id="app">
+            <div class="loading">
+                <div class="loading-spinner"></div>
+                <p>加载中...</p>
+            </div>
+        </div>
+        
+        <div class="footer">
+            <p>基于 <a href="https://github.com/NanmiCoder/MediaCrawler" target="_blank">MediaCrawler</a> 可视化开发</p>
+        </div>
+    </div>
+    
+    <script>
+        const API_BASE = '';
+        
+        function formatTime(timestamp) {
+            if (!timestamp) return '--';
+            const date = new Date(timestamp);
+            return date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        }
+        
+        function getPlatformLabel(platform) {
+            const labels = {
+                'xhs': '小红书',
+                'dy': '抖音',
+                'ks': '快手',
+                'bili': 'B站',
+                'wb': '微博',
+                'tieba': '贴吧',
+                'zhihu': '知乎'
+            };
+            return labels[platform] || platform;
+        }
+        
+        function renderApp(data) {
+            const app = document.getElementById('app');
+            
+            if (data.status === 'idle') {
+                app.innerHTML = `
+                    <div class="status-card">
+                        <div class="empty-state">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+                            </svg>
+                            <h3 style="margin-bottom: 10px; color: #ccd6f6;">爬虫未运行</h3>
+                            <p>当前没有正在运行的爬虫任务</p>
+                            <p style="margin-top: 10px; font-size: 13px;">请前往 <a href="/" style="color: #00d9ff;">控制台</a> 启动爬虫</p>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+            
+            const statusClass = data.status;
+            const platformClass = data.platform || 'douyin';
+            const platformLabel = getPlatformLabel(data.platform);
+            
+            app.innerHTML = `
+                <div class="status-card">
+                    <div class="status-header">
+                        <div class="platform-info">
+                            <span class="platform-badge ${platformClass}">${platformLabel}</span>
+                            <span style="color: #8892b0; font-size: 13px;">
+                                ${data.crawler_type === 'search' ? '关键词搜索' : data.crawler_type === 'detail' ? '详情页' : '创作者主页'}
+                            </span>
+                        </div>
+                        <span class="status-badge ${statusClass}">
+                            ${data.status === 'running' ? '运行中' : data.status === 'stopping' ? '停止中' : '错误'}
+                        </span>
+                    </div>
+                    
+                    <div class="stats-grid">
+                        <div class="stat-card notes">
+                            <div class="stat-value">${data.current.notes}</div>
+                            <div class="stat-label">已爬取内容</div>
+                        </div>
+                        <div class="stat-card comments">
+                            <div class="stat-value">${data.current.comments}</div>
+                            <div class="stat-label">已爬取评论</div>
+                        </div>
+                        <div class="stat-card files">
+                            <div class="stat-value">${data.data_files.length}</div>
+                            <div class="stat-label">数据文件</div>
+                        </div>
+                        <div class="stat-card time">
+                            <div class="stat-value" style="font-size: 18px;">${formatTime(data.started_at)}</div>
+                            <div class="stat-label">开始时间</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="status-card">
+                    <div class="progress-section">
+                        <div class="progress-label">
+                            <span>📝 内容爬取进度</span>
+                            <span class="count">${data.current.notes} / ${data.target.notes}</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-fill notes" style="width: ${data.progress.notes}%"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="progress-section">
+                        <div class="progress-label">
+                            <span>💬 评论爬取进度</span>
+                            <span class="count">${data.current.comments} / ${data.target.comments}</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-fill comments" style="width: ${data.progress.comments}%"></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="overall-progress">
+                    <div class="percentage">${data.progress.overall}%</div>
+                    <div class="label">总体完成度</div>
+                </div>
+            `;
+        }
+        
+        async function fetchProgress() {
+            try {
+                const response = await fetch(`${API_BASE}/api/progress/stats`);
+                const data = await response.json();
+                renderApp(data);
+            } catch (error) {
+                console.error('Failed to fetch progress:', error);
+                document.getElementById('app').innerHTML = `
+                    <div class="status-card">
+                        <div class="empty-state">
+                            <p style="color: #EF4444;">加载失败，请确保后端服务正在运行</p>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+        
+        // Initial load
+        fetchProgress();
+        
+        // Auto-refresh every 3 seconds
+        setInterval(fetchProgress, 3000);
+    </script>
+</body>
+</html>
