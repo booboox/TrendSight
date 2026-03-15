@@ -19,11 +19,17 @@
 
 import os
 import json
+import sys
 from pathlib import Path
 from typing import Optional, List, Dict, Any
 from datetime import datetime
 
 from fastapi import APIRouter, Query, HTTPException
+
+sys.path.insert(0, str(Path(__file__).parent.parent.parent))
+
+from tools.sentiment import batch_analyze, get_sentiment_distribution
+from tools.text_classifier import classify_comment_with_llm, get_category_distribution, get_classification_status
 
 router = APIRouter(prefix="/comments", tags=["comments"])
 
@@ -221,19 +227,216 @@ async def get_comments_stats(
     
     ip_locations = {}
     total_likes = 0
+    hourly_dist = {}
+    daily_dist = {}
     
     for comment in all_comments:
         ip = comment.get("ip_location", "未知")
         ip_locations[ip] = ip_locations.get(ip, 0) + 1
         total_likes += comment.get("like_count", 0)
+        
+        create_time = comment.get("create_time", 0)
+        if isinstance(create_time, str):
+            try:
+                create_time = int(create_time)
+            except (ValueError, TypeError):
+                create_time = 0
+        
+        if create_time > 0:
+            try:
+                dt = datetime.fromtimestamp(create_time)
+                hour_key = dt.strftime("%H:00")
+                daily_key = dt.strftime("%Y-%m-%d")
+                
+                hourly_dist[hour_key] = hourly_dist.get(hour_key, 0) + 1
+                daily_dist[daily_key] = daily_dist.get(daily_key, 0) + 1
+            except Exception:
+                pass
     
     top_ips = sorted(ip_locations.items(), key=lambda x: x[1], reverse=True)[:10]
+    
+    sorted_hourly = sorted(hourly_dist.items())
+    full_hourly = []
+    for h in range(24):
+        hour_key = f"{h:02d}:00"
+        count = dict(sorted_hourly).get(hour_key, 0)
+        full_hourly.append({"hour": hour_key, "count": count})
+    
+    sorted_daily = sorted(daily_dist.items())[:30]
     
     return {
         "total_comments": len(all_comments),
         "unique_users": len(set(c.get("user_id", "") for c in all_comments)),
         "total_likes": total_likes,
-        "ip_distribution": [{"location": k, "count": v} for k, v in top_ips]
+        "ip_distribution": [{"location": k, "count": v} for k, v in top_ips],
+        "hourly_distribution": full_hourly,
+        "daily_distribution": [{"date": k, "count": v} for k, v in sorted_daily]
+    }
+
+
+@router.get("/sentiment")
+async def get_sentiment_stats(
+    platform: str = Query("dy", description="Platform")
+):
+    """Get sentiment analysis statistics"""
+    comment_files = find_comment_files(platform)
+    
+    all_comments = []
+    for file_path in comment_files[:5]:
+        comments = load_comments_from_file(file_path)
+        all_comments.extend(comments)
+    
+    analyzed = batch_analyze(all_comments)
+    distribution = get_sentiment_distribution(analyzed)
+    
+    total = len(analyzed)
+    positive_pct = round(distribution["positive"] / total * 100, 1) if total > 0 else 0
+    neutral_pct = round(distribution["neutral"] / total * 100, 1) if total > 0 else 0
+    negative_pct = round(distribution["negative"] / total * 100, 1) if total > 0 else 0
+    
+    return {
+        "total": total,
+        "distribution": distribution,
+        "percentages": {
+            "positive": positive_pct,
+            "neutral": neutral_pct,
+            "negative": negative_pct
+        }
+    }
+
+
+@router.get("/sentiment/analyze")
+async def analyze_comments_sentiment(
+    platform: str = Query("dy", description="Platform"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    search: str = Query("", description="Search keyword"),
+    ip_location: str = Query("", description="Filter by IP location"),
+    min_likes: int = Query(0, ge=0, description="Minimum likes"),
+    content_id: str = Query("", description="Filter by content ID"),
+    sentiment: str = Query("", description="Filter by sentiment: positive, neutral, negative")
+):
+    """Get comments with sentiment analysis"""
+    comment_files = find_comment_files(platform)
+    
+    all_comments = []
+    for file_path in comment_files[:5]:
+        comments = load_comments_from_file(file_path)
+        all_comments.extend(comments)
+    
+    if content_id:
+        all_comments = [c for c in all_comments if str(c.get("aweme_id", "")) == content_id]
+    
+    all_comments = filter_comments(all_comments, search, ip_location, min_likes)
+    
+    analyzed = batch_analyze(all_comments)
+    
+    if sentiment:
+        analyzed = [c for c in analyzed if c.get("sentiment") == sentiment]
+    
+    total = len(analyzed)
+    start = (page - 1) * page_size
+    end = start + page_size
+    
+    return {
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "comments": analyzed[start:end]
+    }
+
+
+@router.get("/category/stats")
+async def get_category_stats(
+    platform: str = Query("dy", description="Platform")
+):
+    """Get comment category statistics using LLM"""
+    status = get_classification_status(platform)
+    
+    if not status["has_results"]:
+        return {
+            "total": 0,
+            "distribution": {"pain_point": 0, "need": 0, "suggestion": 0, "praise": 0, "other": 0},
+            "status": "not_analyzed",
+            "message": "点击上方'开始AI分析'按钮开始分类"
+        }
+    
+    cache = load_cached_results(platform)
+    if cache and "results" in cache:
+        distribution = get_category_distribution(cache["results"])
+        return {
+            "total": status["total"],
+            "distribution": distribution,
+            "status": "cached",
+            "updated_at": status["updated_at"]
+        }
+    
+    return {
+        "total": 0,
+        "distribution": {"pain_point": 0, "need": 0, "suggestion": 0, "praise": 0, "other": 0},
+        "status": "not_analyzed"
+    }
+
+
+@router.post("/category/analyze")
+async def start_category_analysis(
+    platform: str = Query("dy", description="Platform")
+):
+    """开始AI分析评论分类"""
+    comment_files = find_comment_files(platform)
+    
+    all_comments = []
+    for file_path in comment_files[:5]:
+        comments = load_comments_from_file(file_path)
+        all_comments.extend(comments)
+    
+    analyzed = classify_comment_with_llm(all_comments[:100], force=True, platform=platform)
+    distribution = get_category_distribution(analyzed)
+    
+    return {
+        "total": len(analyzed),
+        "distribution": distribution,
+        "status": "analyzed",
+        "message": f"分析完成！共 {len(analyzed)} 条评论"
+    }
+
+
+def load_cached_results(platform: str):
+    """Load cached classification results"""
+    from tools.text_classifier import load_cached_results as _load
+    return _load(platform)
+
+
+@router.get("/category/analyze")
+async def analyze_comments_category(
+    platform: str = Query("dy", description="Platform"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    category: str = Query("", description="Filter by category: pain_point, need, suggestion, praise, other")
+):
+    """Get comments with LLM category classification"""
+    comment_files = find_comment_files(platform)
+    
+    all_comments = []
+    for file_path in comment_files[:5]:
+        comments = load_comments_from_file(file_path)
+        all_comments.extend(comments)
+    
+    all_comments = all_comments[:100]
+    analyzed = classify_comment_with_llm(all_comments)
+    
+    if category:
+        analyzed = [c for c in analyzed if c.get("category") == category]
+    
+    total = len(analyzed)
+    start = (page - 1) * page_size
+    end = start + page_size
+    
+    return {
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "comments": analyzed[start:end]
     }
 
 
